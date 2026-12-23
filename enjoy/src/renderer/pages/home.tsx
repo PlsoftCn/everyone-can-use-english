@@ -56,6 +56,9 @@ const AuthorizationStatusBar = () => {
   const { user, logout } = useContext(AppSettingsProviderContext);
   if (!user) return null;
 
+  // 本机模式不提示登录状态
+  if (user.isLocal) return null;
+
   if (!user.accessToken) {
     return (
       <div className="bg-destructive text-white py-2 px-4 h-10 flex items-center sticky top-0 z-10">

@@ -160,9 +160,17 @@ export const AppSettingsProvider = ({
     setApiUrl(apiUrl);
   };
 
+  // 本机模式：跳过登录界面，直接使用本地账号
+  const LOCAL_USER_ID = 10000001;
+  const LOCAL_USER_NAME = "本机模式";
+
   const autoLogin = async () => {
-    const currentUser = await EnjoyApp.appSettings.getUser();
-    if (!currentUser) return;
+    let currentUser = await EnjoyApp.appSettings.getUser();
+
+    if (!currentUser) {
+      currentUser = { id: LOCAL_USER_ID, name: LOCAL_USER_NAME };
+      await EnjoyApp.appSettings.setUser(currentUser);
+    }
 
     setUser(currentUser);
   };
@@ -333,9 +341,24 @@ export const AppSettingsProvider = ({
         createCable(user.accessToken);
       } else {
         // Auto login from local settings, get full profile from DB
-        const profile = await EnjoyApp.userSettings.get(
+        let profile = await EnjoyApp.userSettings.get(
           UserSettingKeyEnum.PROFILE
         );
+
+        // 本机模式首次启动：写入本地档案
+        if (!profile) {
+          profile = {
+            id: user.id,
+            name: user.name || "本机模式",
+            isLocal: true,
+          };
+          await EnjoyApp.userSettings.set(UserSettingKeyEnum.PROFILE, profile);
+        } else if (!profile.isLocal && !profile.accessToken) {
+          // 从 app settings 迁移过来的档案，一律视为本机模式
+          profile = { ...profile, isLocal: true };
+          await EnjoyApp.userSettings.set(UserSettingKeyEnum.PROFILE, profile);
+        }
+
         setUser(profile);
         EnjoyApp.appSettings.setUser({ id: profile.id, name: profile.name });
       }
